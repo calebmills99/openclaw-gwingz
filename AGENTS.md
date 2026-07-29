@@ -281,3 +281,15 @@ Skills own workflows; root owns hard policy and routing.
 - Local-only `.agents` ignores: `.git/info/exclude`, not repo `.gitignore`.
 - Provider tool schemas: prefer flat string enum helpers over `Type.Union([Type.Literal(...)])`; some providers reject `anyOf`.
 - External messaging: no token-delta channel messages. Follow `docs/concepts/streaming.md`.
+
+## Cursor Cloud specific instructions
+
+Durable, non-obvious notes for cloud agents. Standard dev commands live in `README.md` ("From source") and root `package.json` scripts; do not duplicate them here.
+
+- Node: repo needs Node >=22.19 (24 recommended). The VM ships `/exec-daemon/node` (v22.14, below minimum) first on the non-interactive `PATH`, and it exposes only `node` (no `corepack`/`pnpm`). Node 24 is installed via `nvm`; interactive login shells auto-select it (a block in `~/.bashrc`). For non-interactive commands, first run `export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use 24` (the update script does this) so `node`/`pnpm` resolve correctly.
+- Deps/build/lint/test: package manager is `pnpm` (`corepack`, pinned `pnpm@11.2.2`). Lint is `oxlint` (`pnpm lint`), format is `oxfmt` (`pnpm format:check`), tests are Vitest (`pnpm test <path>`), typecheck is `tsgo` lanes. Build is `pnpm build`; Control UI is `pnpm ui:build` (not rebuilt by `gateway:watch`).
+- Run the app: start the gateway with `pnpm openclaw gateway --port 18789 --bind loopback --verbose`. In this container the gateway refuses `--bind auto` (0.0.0.0) without auth; use `--bind loopback` (or set `OPENCLAW_GATEWAY_TOKEN`/`--token`). Health check: `curl http://127.0.0.1:18789/healthz` → `{"ok":true,"status":"live"}`. Open the Control UI/WebChat with `pnpm openclaw dashboard --no-open` to get the tokenized URL (the browser needs the token even on loopback).
+- Local model for offline testing: `ollama` is installed with the `llama3.2:1b` model pulled. Start it with `ollama serve &` (API on `127.0.0.1:11434`) if not already running. No cloud LLM API keys are configured in this VM; add one via Secrets if you need a hosted provider.
+- Registering the Ollama model: `openclaw models set ollama/<model>` only writes `agents.defaults.model(s)`. The runtime also requires a `models.providers.ollama` entry with `baseUrl` and a `models: [{ id, name }]` list in `~/.openclaw/openclaw.json`, otherwise agent turns fail with "Unknown model".
+- `~/.openclaw` (config, SQLite state, workspace) lives outside the repo and is created by `pnpm openclaw setup`. State is SQLite; there is no external database service to run.
+- CLI agent turns over the gateway websocket (`openclaw agent ...` without `--local`) need gateway credentials; use `--local` for an embedded turn, or the WebChat UI, when no token is configured.
