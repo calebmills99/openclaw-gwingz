@@ -281,3 +281,12 @@ Skills own workflows; root owns hard policy and routing.
 - Local-only `.agents` ignores: `.git/info/exclude`, not repo `.gitignore`.
 - Provider tool schemas: prefer flat string enum helpers over `Type.Union([Type.Literal(...)])`; some providers reject `anyOf`.
 - External messaging: no token-delta channel messages. Follow `docs/concepts/streaming.md`.
+
+## Cursor Cloud specific instructions
+
+- Linux cloud VM: Node 24 + pnpm 11.2.2 preinstalled; deps pre-refreshed by the startup update script (`pnpm install --frozen-lockfile`). Just run commands; no manual install needed unless deps drift.
+- Scope: only the pnpm workspaces (`.`, `ui`, `packages/*`, `extensions/*`) build/run here. Everything under `apps/` (macOS/iOS/Android/Swift) is out of scope — no Xcode/Android SDK; skip `mac:*`/`ios:*`/`android:*`/`*:swift` scripts.
+- `dist/` is gitignored and not persisted reliably; run `pnpm build` first if invoking `node openclaw.mjs` directly. `pnpm openclaw <cmd>`, `pnpm dev`, and `pnpm gateway:dev` auto-rebuild via `scripts/run-node.mjs`, so no separate build step is needed for those.
+- Run the gateway in the FOREGROUND (`pnpm gateway:dev`, or `node openclaw.mjs --dev gateway` after a build). systemd user services are unavailable in the container, so `openclaw gateway status` prints systemd/linger warnings and its WS connectivity probe reports "device identity required" — both are expected; the HTTP server still serves fine.
+- `--dev` profile isolates state under `~/.openclaw-dev` and serves the Control UI + `GET /healthz` on `127.0.0.1:19001` (non-dev default is `18789`). CLI (`--help`, `--version`, `doctor`, `config get/set`) and gateway boot need zero credentials; a provider API key is only required for an actual model reply.
+- This is a full normal checkout (not a Codex/linked worktree), so local `pnpm test`/`pnpm lint` are fine. Heads-up on cost: full `pnpm build` and full `pnpm lint` each take roughly 3 minutes. For quick test proof prefer `node scripts/run-vitest.mjs run <file>` or `pnpm test:fast`.
